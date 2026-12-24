@@ -62,12 +62,12 @@ ServerGuard.SetMovementLimit(player, 32) -- expected maximum horizontal speed, s
 ServerGuard.GrantMovementGrace(player, 2) -- call immediately before/after a trusted teleport
 ```
 
-Limits are per player and should be set from authoritative game state. `SetMovementLimit` does not set `Humanoid.WalkSpeed`; it configures the monitor's expectation. Stop the service during controlled teardown with `ServerGuard.Stop()`.
+Limits are per player and should be set from authoritative game state. `SetMovementLimit` does not set `Humanoid.WalkSpeed`; it configures the monitor's expectation. Exempt movement states (seated, platform-standing, anchored, or in grace) reset the sampling baseline so movement during an exempt interval is not compared against the next sample.
 
 ## API
 
 - `Start(options)` starts player tracking and monitoring. Call once from a server `Script`.
-- `Stop()` disconnects monitoring and player connections.
+- `Stop()` disconnects monitoring, player connections, and guarded remote handlers; it clears per-player limits and grace state. If you start the module again, register protected remotes again after `Start`.
 - `ProtectRemoteEvent(remote, key, validator, handler)` returns the `RBXScriptConnection`.
 - `SetMovementLimit(player, studsPerSecond)` sets a per-player expected movement cap.
 - `GrantMovementGrace(player, durationSeconds?)` suppresses movement checks temporarily.

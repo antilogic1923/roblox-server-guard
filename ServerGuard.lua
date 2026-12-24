@@ -47,6 +47,7 @@ local records = {}
 local limits = {}
 local pendingGrace = {}
 local buckets = {}
+local remoteConnections = {}
 local running = false
 local heartbeatConnection
 local playerAddedConnection
@@ -151,7 +152,7 @@ local function addPlayer(player)
 		score = 0,
 		lastDecay = os.clock(),
 		violations = 0,
-		lastMovementFlag = 0,
+		lastMovementFlag = -math.huge,
 		graceUntil = pendingGrace[player.UserId] or (os.clock() + settings.GracePeriod),
 	}
 	records[player.UserId] = record
@@ -203,6 +204,8 @@ local function sampleMovement(player, now)
 	record.lastSample = now
 
 	if humanoid.SeatPart or humanoid.PlatformStand or root.Anchored or now < record.graceUntil then
+		record.lastPosition = nil
+		record.lastSample = nil
 		record.violations = 0
 		return
 	end
@@ -303,8 +306,14 @@ function Guard.Stop()
 			record.characterConnection:Disconnect()
 		end
 	end
+	for _, connection in ipairs(remoteConnections) do
+		connection:Disconnect()
+	end
 	table.clear(records)
+	table.clear(limits)
+	table.clear(pendingGrace)
 	table.clear(buckets)
+	table.clear(remoteConnections)
 end
 
 function Guard.SetMovementLimit(player, studsPerSecond)
@@ -390,7 +399,7 @@ function Guard.ProtectRemoteEvent(remote, key, validator, handler)
 	assert(type(validator) == "function", "validator must be a function")
 	assert(type(handler) == "function", "handler must be a function")
 
-	return remote.OnServerEvent:Connect(function(player, ...)
+	local connection = remote.OnServerEvent:Connect(function(player, ...)
 		if not running or not getRecord(player) then
 			return
 		end
@@ -428,6 +437,8 @@ function Guard.ProtectRemoteEvent(remote, key, validator, handler)
 			warn("[ServerGuard] Handler failed for " .. key .. ": " .. tostring(err))
 		end
 	end)
+	table.insert(remoteConnections, connection)
+	return connection
 end
 
 return Guard
